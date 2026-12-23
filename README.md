@@ -1,5 +1,7 @@
 # Inside the GPU
 
+[Open the live portfolio](https://praveen-gpu.vercel.app/) · [Read portfolio](https://praveen-gpu.vercel.app/#read)
+
 Praveen Chourasia’s AI engineering portfolio. The default experience follows a first-person path through an imagined graphics processor. The original illustrated portfolio and a searchable reading view remain directly accessible. All three use the same project data, résumé and photographs.
 
 ## Run
