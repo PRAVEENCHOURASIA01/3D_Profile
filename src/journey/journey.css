@@ -1,0 +1,334 @@
+.journey {
+  --accent: #ffc38c;
+  touch-action: pinch-zoom;
+  justify-content: space-between;
+}
+.viewport,
+.viewport:after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #080b0d url(/film/landing.webp) 76% center / cover;
+}
+.viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.65s;
+}
+.viewport canvas.live {
+  opacity: 1;
+}
+.viewport:after {
+  z-index: auto;
+  content: "";
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      #010508bb,
+      transparent 20%,
+      transparent 67%,
+      #040608e6 99%
+    ),
+    linear-gradient(
+      90deg,
+      #010609ed 0%,
+      #010406bc 19%,
+      #03060768 36%,
+      transparent 59%
+    );
+}
+.journey header,
+.journey footer {
+  position: relative;
+  z-index: 2;
+}
+.journey header nav {
+  gap: clamp(20px, 2.6vw, 50px);
+}
+.journey .outline {
+  background: #04060844;
+  backdrop-filter: blur(10px);
+}
+.script {
+  width: fit-content;
+  pointer-events: none;
+  margin-block: auto;
+  padding-block: 28px;
+  max-width: 44vw;
+}
+.sceneText {
+  pointer-events: none;
+}
+.sceneText h1 {
+  font-size: clamp(4.1rem, min(8vw, 13vh), 10rem);
+  line-height: 0.95;
+}
+.sceneText p {
+  font-size: clamp(1rem, 1.2vw, 1.27rem);
+  line-height: 1.6;
+  margin: clamp(19px, 3.3vh, 36px) 0;
+  color: #e1e0dc;
+  max-width: min(34vw, 26em);
+  text-shadow: 0 1px 12px #000;
+}
+.sceneText :is(a, button) {
+  pointer-events: auto;
+}
+.inspect {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+  padding: 0 16px;
+  border-radius: 60px;
+  font-size: 0.83rem;
+  background: #080b0dd6;
+  border: 1px solid #ffead682;
+  box-shadow: 0 3px 24px #0005;
+  will-change: transform;
+}
+.inspect[hidden] {
+  display: none;
+}
+.inspect.hot,
+.inspect:hover,
+.inspect:focus-visible {
+  background: var(--accent);
+  border-color: transparent;
+  color: #16110b;
+}
+.track,
+.track nav,
+.guidance {
+  display: flex;
+  align-items: center;
+}
+.track {
+  gap: 8px;
+  margin-left: -12px;
+}
+.track span {
+  font: 450 0.74rem Inter;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+.track nav button {
+  min-width: clamp(22px, 2.5vw, 62px);
+  padding: 0 2px;
+}
+.track i {
+  width: 100%;
+  height: 2px;
+  background: #ffffff55;
+}
+.track [aria-current] i,
+.track button:hover i {
+  background: var(--accent);
+}
+.guidance,
+.swipe {
+  font-size: 0.8rem;
+  color: #ebe8df;
+  gap: 9px;
+  font-weight: 420;
+}
+.swipe {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sceneText {
+    animation: reveal 0.7s ease both;
+  }
+  .sceneText:is(.scene1, .scene3, .scene5) {
+    animation-name: enter-stop;
+  }
+  @keyframes enter-stop {
+    from {
+      opacity: 0;
+      transform: translateY(15px);
+      filter: blur(5px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+}
+@media (max-width: 1080px) {
+  .journey header nav {
+    gap: 16px;
+  }
+  .journey footer {
+    gap: 5px;
+  }
+  .track nav button {
+    min-width: 20px;
+  }
+  .guidance {
+    font-size: 0.74rem;
+  }
+}
+@media (max-width: 880px) {
+  .guidance {
+    display: none;
+  }
+  .journey header nav a:last-child {
+    display: none;
+  }
+  .journey .outline svg {
+    display: none;
+  }
+  .sceneText h1 {
+    font-size: min(9vw, 12vh);
+  }
+  .sceneText p {
+    max-width: 40vw;
+  }
+  .swipe {
+    display: block;
+    font-size: 0.73rem;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+  .viewport {
+    background-image: url(/film/landing-small.webp);
+  }
+  .viewport:after {
+    background: linear-gradient(
+      #02050799,
+      transparent 20%,
+      transparent 37%,
+      #030709cd 60%,
+      #040708 89%
+    );
+  }
+  .journey footer {
+    margin-top: 0;
+    padding-top: 5px;
+  }
+  .script {
+    margin: auto 0 0;
+    max-width: 100%;
+    padding: max(32svh, 148px) 0 clamp(18px, 3.6vh, 45px);
+  }
+  .sceneText h1 {
+    font-size: clamp(3.1rem, min(15vw, 8svh), 6rem);
+  }
+  .sceneText .kicker {
+    margin-bottom: 11px;
+  }
+  .sceneText p {
+    font-size: clamp(0.9rem, 3.7vw, 1.12rem);
+    margin: 14px 0 16px;
+    max-width: 32em;
+    line-height: 1.5;
+  }
+  .sceneText .actions {
+    gap: 12px;
+  }
+  .sceneText button {
+    font-size: 0.83rem;
+    gap: 10px;
+  }
+  .track {
+    gap: 4px;
+  }
+  .track nav,
+  .track span:last-of-type {
+    display: none;
+  }
+  .inspect {
+    font-size: 0.77rem;
+  }
+  .journey .filmOptions a[href="#read"] {
+    display: flex;
+    font-size: 0.77rem;
+    gap: 6px;
+  }
+}
+@media (max-width: 370px) {
+  .swipe {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .journey header nav {
+    gap: 8px;
+  }
+  .sceneText .actions {
+    gap: 9px;
+  }
+  .sceneText .cta {
+    padding: 0 11px;
+  }
+}
+@media (orientation: landscape) and (max-height: 610px) {
+  .script {
+    padding: 8px 0;
+    max-width: 48vw;
+  }
+  .sceneText h1 {
+    font-size: min(7.6vw, 12vh);
+  }
+  .sceneText p {
+    font-size: 0.82rem;
+    line-height: 1.36;
+    margin: 10px 0;
+    max-width: 46vw;
+  }
+  .sceneText button {
+    font-size: 0.8rem;
+    gap: 9px;
+    padding: 0 13px;
+  }
+  .inspect {
+    font-size: 0.75rem;
+  }
+  .journey footer {
+    margin-top: 0;
+  }
+  .guidance {
+    display: none;
+  }
+  .track {
+    gap: 4px;
+  }
+}
+@media (max-width: 860px) and (min-height: 611px) and (orientation: landscape) {
+  .script {
+    max-width: 50vw;
+  }
+}
+
+.journey:has(dialog[open]) {
+  touch-action: auto;
+}
+
+.journey header,
+.journey footer {
+  user-select: none;
+}
+.journey .script {
+  user-select: none;
+}
+@media (max-height: 680px) and (orientation: portrait) {
+  .journey .script {
+    padding-top: 25vh;
+    padding-bottom: 16px;
+  }
+  .journey .sceneText h1 {
+    font-size: 2.8rem;
+  }
+  .journey .sceneText p {
+    margin: 10px 0;
+    line-height: 1.42;
+  }
+  .journey .sceneText .kicker {
+    margin-bottom: 8px;
+  }
+}

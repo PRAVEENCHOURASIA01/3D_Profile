@@ -10,7 +10,7 @@ const browser = await chromium.launch({
 const size = { width: 1440, height: 900 };
 const p = await browser.newPage({ viewport: size, recordVideo: { dir, size } });
 try {
-  await p.goto("http://127.0.0.1:4173/");
+  await p.goto("http://127.0.0.1:4173/#replay");
   await p.waitForSelector("canvas");
   await p.waitForTimeout(4600);
   for (const id of ["compute", "memory", "tools", "vision", "io"]) {

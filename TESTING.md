@@ -1,19 +1,21 @@
-# Cinematic edition verification
+# Local production checks
 
-Local Vite production preview on an Apple M5 Mac with Chromium 161.0.8219.4, headless, ANGLE Metal. Standard rendering quality. No network or CPU throttle. The frame samples cover a transition into MiniGPT-X followed by time on that chapter.
+Vite production preview on an Apple M5 Mac, Chromium 161.0.8219.4, headless ANGLE Metal. No simulated CPU or network slowdown. Desktop sampled 180 animation intervals on the way to MiniGPT-X. The emulated phone sampled 160 intervals, moving to Precedent in the 3D journey and MiniGPT-X in the original portfolio. Both used the full quality tier.
 
-| Device | CSS viewport | Drawing buffer | Samples | Mean FPS | Median | p95 | p99 |
-|---|---|---|---:|---:|---:|---:|---:|
-| Desktop | 1440 × 900 | 1440 × 900 | 180 | 60.0 | 16.7 ms | 16.7 ms | 16.8 ms |
-| Touch emulation | 390 × 844 | 585 × 1266 | 160 | 60.0 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Experience | Viewport | Drawing buffer | Mean FPS | Median | p95 | p99 | LCP | CLS |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| 3D journey | 1440 × 900 | 1440 × 900 | 60.0 | 16.7 ms | 16.8 ms | 16.8 ms | 96 ms | 0.0064 |
+| 3D journey, emulated touch | 390 × 844 | 682 × 1477 | 60.0 | 16.7 ms | 16.7 ms | 16.8 ms | 64 ms | 0 |
+| Six chapters | 1440 × 900 | 1440 × 900 | 60.0 | 16.7 ms | 16.7 ms | 16.8 ms | 140 ms | 0 |
+| Six chapters, emulated touch | 390 × 844 | 585 × 1266 | 60.0 | 16.7 ms | 16.7 ms | 16.8 ms | 80 ms | 0 |
 
-These are requestAnimationFrame intervals measured on the same laptop. They can miss GPU presentation drops. The phone viewport emulates a 2× screen with the drawing buffer capped at 1.5×. An earlier desktop pass with a full-frame blur and denser geometry averaged 54.5 FPS with a 100 ms p99. The final run followed removal of that blur and a reduction in bevel subdivisions.
+These are requestAnimationFrame intervals from one laptop. They can miss GPU presentation drops. Phone emulation used a 2× screen. The largest qualifying Event Timing durations through the 3D samples were 32 ms on desktop and 40 ms in touch emulation. Local lab observations cannot establish field Core Web Vitals or full-session INP.
 
-- Desktop LCP was 72 ms and CLS was zero through the sample. The longest reported qualifying Event Timing duration was 64 ms. These local lab observations do not establish field Core Web Vitals or full-session INP.
-- Desktop initial resources totaled 558,998 encoded body bytes, including both reading images and the preview thumbnail. The lazy renderer added 247,544 bytes and the next chapter preload added 220,486 bytes. HTTP headers excluded. The browser generates the foreground geometry.
-- Three six-chapter navigation passes at 1280 × 720 gave 237 event listeners and 231 DOM nodes after each collection. JS heaps were 7.925, 7.967 and 7.989 MB. This short sample does not measure long-term GPU memory.
-- Verified all six phone chapters at 360 × 800 without horizontal or vertical overflow. Also checked 390 × 844, 844 × 390 landscape and a 200% text-size sample in the project index. Reviewed desktop and mobile stills, detail panels and a 27-second recording covering all six chapters.
-- TypeScript, lint, three unit tests, build and browser suite passed. All 15 projects, five experience/education records and five award/credential entries are present. No unexpected console errors were collected in the main desktop or phone test. Build warnings cover the large lazy bundle and ignored Lucide module directives. React Three Fiber emits a Three.Clock deprecation warning in development.
-- Exercised keyboard navigation, wheel bursts, direction setting, synthetic touch, skips, replay, sound toggle, filtering, deep links, Back, focus restoration, token and retrieval demos, résumé availability, email copying and mailto. The GitHub popup URL was verified with an intercepted response and the same final chapter remained open. Also tested JavaScript off, reduced motion, disabled WebGL, simulated context loss and delayed or missing renderer code.
-- The unchanged public links retain the previous live check results. MiniGPT-X returned 404, LinkedIn returned 999 and LeetCode returned 403. The other 17 destinations responded 200. Recheck these links and résumé freshness before launch.
-- Remaining checks include Safari, Firefox, physical phones and trackpads, screen readers, real networks, long background suspension and thermal behavior. The film combines stationary rendered backdrops and real-time 3D elements. It is a directed series of shots.
+- Initial desktop page resources totaled 545,487 encoded body bytes, including poster, fonts, fallback content images and two icon requests. The lazy journey added 198,905 bytes, including Three.js. HTTP headers excluded. The browser generates geometry and surface maps locally.
+- Three complete 3D passes produced 206 DOM nodes and 209 event listeners after each forced collection. JS heaps were 12.076, 12.081 and 12.165 MB. Three passes of the six illustrated chapters produced 236 nodes and 237 listeners each. JS heaps were 7.976, 8.007 and 8.020 MB. This short exercise cannot establish long-term GPU memory use.
+- TypeScript, lint, six unit tests, build and both Playwright suites passed. Build warnings cover the shared Three.js bundle size and Lucide module directives. React Three Fiber emits a Three.Clock deprecation warning for the six chapters. No unexpected browser console errors were collected in the main journeys.
+- The 3D checks cover wheel travel and reversal, keyboard movement, geometry clicks at all six stops, a 720 px sheet at 1440 px, camera pause through scrolling, Escape and close, filtered history, switching experiences, search and empty search results. Synthetic touch includes a chip tap and an upward swipe starting on a button. Tested 390 × 844 and 360 × 800 portrait and 844 × 390 landscape. Reviewed a silent 31-second recording including approach, inspection and return.
+- The original chapter checks include wheel bursts and direction setting, replay, sound, synthetic swipes, 1280 × 720 desktop, 200% text size in the project index, direct URLs, focus restoration, token and retrieval demos, résumé response, clipboard and mailto. The GitHub popup target was checked with an intercepted response. Verified 15 projects, five experience and education records, and five awards and credentials.
+- Verified JavaScript-disabled HTML, reduced motion, WebGL unavailable, simulated context loss and delayed or unavailable renderer chunks. Reading mode keeps project details and contact information accessible.
+- The supplied public links retain the previous live check results. MiniGPT-X returned 404, LinkedIn returned 999 and LeetCode returned 403. The other 17 destinations responded 200. Recheck those links and résumé freshness before launch.
+- Remaining device checks include Safari, Firefox, physical phones and trackpads, assistive technology, real networks, background suspension and thermal behavior. The first-person path is guided. Reflections, shadows, atmospheric depth and bloom are approximations. The separate six-chapter mode uses the original artwork with WebGL transitions.

@@ -36,12 +36,30 @@ export function Plate({ i, live = true }: { i: number; live?: boolean }) {
     </picture>
   );
 }
-export function Header({ staticMode = false }: { staticMode?: boolean }) {
+export function Header({
+  staticMode = false,
+  journey = false,
+  restart,
+}: {
+  staticMode?: boolean;
+  journey?: boolean;
+  restart?: () => void;
+}) {
   return (
     <header>
       <a
         className="brand"
-        href={staticMode ? "#read" : linkTo(0)}
+        onClick={
+          restart
+            ? (e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                e.stopPropagation();
+                restart();
+              }
+            : undefined
+        }
+        href={staticMode ? "#read" : journey ? "#journey" : linkTo(0)}
         aria-label="Praveen Chourasia, home"
       >
         <img src="/chip.svg" width="52" height="44" alt="" />
@@ -51,11 +69,18 @@ export function Header({ staticMode = false }: { staticMode?: boolean }) {
         <a href={staticMode ? "#work" : "#projects"}>Projects</a>
         <a href={staticMode ? "#experience" : "#career"}>Experience</a>
         <Resume />
+        {journey && <a href="#contact">Contact</a>}
       </nav>
       <div className="utility">
-        <a className="outline" href={staticMode ? "#reach" : "#contact"}>
-          <span>Get in touch</span>
-          <span className="compact">Contact</span> <ArrowUpRight size={17} />
+        <a
+          className="outline"
+          href={staticMode ? "#reach" : journey ? linkTo(0) : "#contact"}
+        >
+          <span>{journey ? "View portfolio" : "Get in touch"}</span>
+          <span className="compact">
+            {journey ? "Portfolio" : "Contact"}
+          </span>{" "}
+          <ArrowUpRight size={17} />
         </a>
         {!staticMode && (
           <a className="mobileMenu" href="#menu" aria-label="Menu">
@@ -193,6 +218,9 @@ export function Controls({
         >
           {sound ? <AudioLines size={19} /> : <VolumeX size={18} />}
         </button>
+        <a className="returnJourney" href="#journey">
+          3D journey
+        </a>
         <a href="#read">
           <BookOpen size={16} /> Read portfolio
         </a>

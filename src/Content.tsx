@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, Copy } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
 import { profile as p, type Project } from "./profile";
-import { groups, artFor, imageOf } from "./route";
+import { groups, artFor, imageOf, stops } from "./route";
 
 export const projects = [
   p.projects[2],
@@ -36,7 +36,7 @@ export function Resume() {
 }
 export function Bio({ read = false }: { read?: boolean }) {
   return (
-    <section className="biography">
+    <section className="biography" data-art="5">
       <div className="portraitBlock">
         <img
           className="portrait"
@@ -46,7 +46,15 @@ export function Bio({ read = false }: { read?: boolean }) {
         />
         <div>
           <span className="eyebrow">{p.title} · Chennai, India</span>
-          <h2>Praveen Chourasia</h2>
+          {read ? (
+            <h2>
+              About <em>me</em>
+            </h2>
+          ) : (
+            <h2>
+              Praveen <em>Chourasia</em>
+            </h2>
+          )}
           <p>
             B.Tech Computer Science (IoT)
             <br />
@@ -90,9 +98,11 @@ export function Skills() {
 }
 export function Career({ read = false }: { read?: boolean }) {
   return (
-    <section id="experience">
+    <section id="experience" data-art="4">
       <span className="eyebrow">Experience & education</span>
-      <h2>From underwater robotics to edge AI</h2>
+      <h2>
+        From underwater robotics <em>to edge AI</em>
+      </h2>
       {p.experience.map((e, i) => (
         <section className="job" key={e.role}>
           <span className="eyebrow">{e.period}</span>
@@ -140,7 +150,9 @@ export function Contact({ read = false }) {
   return (
     <>
       <span className="eyebrow">Praveen Chourasia · AI engineer</span>
-      <h2>Get in touch</h2>
+      <h2>
+        Get in <em>touch</em>
+      </h2>
       <p>
         {p.availability}. I’m based in {p.location}.
       </p>
@@ -328,7 +340,7 @@ export function Detail({
 }) {
   const related = groups.find((a) => a.includes(i.id));
   return (
-    <article>
+    <article data-art={artFor(i.id)}>
       <span className="eyebrow">{i.categories.join(" / ")}</span>
       <h2>{i.title}</h2>
       <p className="lead">{i.tagline}</p>
@@ -387,6 +399,26 @@ export function Reading({
   film?: boolean;
 }) {
   const [term, set] = useState("");
+  const [art, setArt] = useState(5);
+  const [seen, setSeen] = useState(new Set([5]));
+  useEffect(() => {
+    const sections =
+      document.querySelectorAll<HTMLElement>(".reader [data-art]");
+    function update() {
+      let index = 5;
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top > innerHeight * 0.42) break;
+        index = Number(section.dataset.art);
+      }
+      if (index !== art) {
+        setSeen((prev) => (prev.has(index) ? prev : new Set([...prev, index])));
+        setArt(index);
+      }
+    }
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [term, art]);
   const results = projects.filter((i) =>
     [
       i.title,
@@ -402,42 +434,81 @@ export function Reading({
   );
   return (
     <main className="reader">
-      <nav>
-        {live && film && <a href="#station/landing">Inside the GPU</a>}
-        <a href="#work">Projects</a>
-        <a href="#experience">Experience</a>
-        <Resume />
-        <a href="#reach">Contact</a>
-      </nav>
-      <img
-        className="still"
-        loading="lazy"
-        src="/film/landing-small.webp"
-        alt="Sunlight between the cooling fins of a GPU"
-      />
-      <Bio read />
-      <section id="work">
-        <h2>Projects</h2>
-        {live && (
-          <input
-            type="search"
-            aria-label="Search projects"
-            placeholder="Search projects and skills"
-            value={term}
-            onChange={(e) => set(e.target.value)}
-          />
+      <div className="readerArt">
+        {stops.map(
+          (s, i) =>
+            seen.has(i) && (
+              <img
+                key={s.id}
+                loading="lazy"
+                alt=""
+                srcSet={
+                  imageOf(i, "-small") + " 900w, " + imageOf(i) + " 1672w"
+                }
+                sizes="(max-width:940px) 100vw, 44vw"
+                src={imageOf(i, "-small")}
+                style={{
+                  objectPosition: s.focus[0] * 100 + "% center",
+                  opacity: art === i ? 1 : 0,
+                }}
+              />
+            ),
         )}
-        {!results.length && (
-          <button onClick={() => set("")}>No results · Clear search</button>
-        )}
-        {results.map((i) => (
-          <Detail item={i} key={i.id} read />
-        ))}
-      </section>
-      <Career read />
-      <section id="reach">
-        <Contact read={!live} />
-      </section>
+        <div className="edition">
+          <a href="#read" aria-label="Praveen Chourasia · About">
+            <img src="/chip.svg" width="50" alt="" />
+          </a>
+          <div>
+            <div className="kicker">Inside the GPU</div>
+            <h1>
+              Praveen
+              <br />
+              <em>Chourasia</em>
+            </h1>
+          </div>
+          {live && film && (
+            <div className="row">
+              <a href="#station/landing">
+                View portfolio <ArrowUpRight size={16} />
+              </a>
+              <a href="#journey">3D journey</a>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="readerBody">
+        <nav aria-label="Reading view">
+          <a href="#read">About</a>
+          <a href="#work">Projects</a>
+          <a href="#experience">Experience</a>
+          <Resume />
+          <a href="#reach">Contact</a>
+        </nav>
+        <Bio read />
+        <section id="work" data-art="1">
+          <span className="eyebrow">Selected engineering work</span>
+          <h2>Projects</h2>
+          {live && (
+            <input
+              type="search"
+              aria-label="Search projects"
+              placeholder="Search projects and skills"
+              value={term}
+              onChange={(e) => set(e.target.value)}
+            />
+          )}
+          {!results.length && (
+            <button onClick={() => set("")}>No results · Clear search</button>
+          )}
+          {results.map((i) => (
+            <Detail item={i} key={i.id} read />
+          ))}
+        </section>
+        <Career read />
+        <section id="reach" data-art="5">
+          <Contact read={!live} />
+        </section>
+      </div>
     </main>
   );
 }

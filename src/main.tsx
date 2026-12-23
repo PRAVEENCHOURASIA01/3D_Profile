@@ -22,10 +22,11 @@ import {
   projects,
 } from "./Content";
 import { Plate, Header, Story, Controls } from "./Story";
-import { stops, num, station, linkTo } from "./route";
+import { stops, num, station, linkTo, artFor, imageOf } from "./route";
 import { memory, hash, reading, listen, motion, cut } from "./director";
 import { audible, toggleSound, pauseAudio, shutdown } from "./sound";
 import "./style.css";
+import { Journey } from "./journey/Journey";
 
 const Stage = lazy(() => import("./world/Stage"));
 let webgl: boolean | undefined;
@@ -43,7 +44,7 @@ const isPanel = (to: string) =>
   projects.some((p) => "project/" + p.id === to);
 if (!hash() && prefersStill.matches) history.replaceState(null, "", "#read");
 if (hash() === "replay") {
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", linkTo(0));
   cut(0, true);
   motion.opening = true;
 }
@@ -60,10 +61,19 @@ class Boundary extends Component<{ children: ReactNode; onError: () => void }> {
     return this.state.failed ? null : this.props.children;
   }
 }
+function isJourney(to: string): boolean {
+  return (
+    !to || to === "journey" || (isPanel(to) && history.state?.journey === true)
+  );
+}
 function go(to: string, replace = false) {
   if (to === hash()) return;
   history[replace ? "replaceState" : "pushState"](
-    { inside: true, previous: hash() },
+    {
+      inside: true,
+      previous: hash(),
+      journey: isPanel(to) && isJourney(hash()),
+    },
     "",
     "#" + to,
   );
@@ -71,7 +81,10 @@ function go(to: string, replace = false) {
 }
 function advance(i: number) {
   // Travel is one history entry. Back from any detail restores the same view.
-  go(linkTo(i).slice(1), !isPanel(hash()) && !reading(hash()));
+  go(
+    linkTo(i).slice(1),
+    !isJourney(hash()) && !isPanel(hash()) && !reading(hash()),
+  );
 }
 
 function App() {
@@ -87,6 +100,7 @@ function App() {
   const [take, setTake] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null),
     film = useRef<HTMLElement>(null);
+  const journey = isJourney(route);
   const panel = isPanel(route),
     read = reading(route) || failed;
   const item = projects.find((p) => "project/" + p.id === route);
@@ -110,15 +124,15 @@ function App() {
       if (index >= 0 || replay) {
         const goal = replay ? 0 : index;
         if (goal !== motion.index || replay) {
-          cut(goal, quiet || reading(route));
+          cut(goal, quiet || reading(route) || journey);
           setChapter(goal);
           motion.opening = replay && !quiet;
           setOpening(motion.opening);
           setTake((n) => n + 1);
         } else skip();
         if (replay) {
-          history.replaceState(null, "", location.pathname);
-          to = "";
+          history.replaceState(null, "", linkTo(0));
+          to = hash();
         }
       } else if (isPanel(to) || reading(to)) skip();
       if (collection(to)) setFilter(history.state?.filter ?? facets[to] ?? "");
@@ -154,12 +168,13 @@ function App() {
     }
     if (panel) return;
     const el = film.current!;
-    if (!quiet && webgl === undefined)
+    if ((!quiet || journey) && webgl === undefined)
       webgl = !!document.createElement("canvas").getContext("webgl2");
     if (webgl === false) {
       fail(true);
       return;
     }
+    if (journey) return;
     const stop = listen(el, advance, skip);
     const warm = window.setTimeout(
       () => setLoaded((prev) => new Set([...prev, chapter, next])),
@@ -210,7 +225,10 @@ function App() {
     e.preventDefault();
     const to = a.hash.slice(1),
       index = station(to);
-    if (index >= 0) {
+    if (to === hash() && reading(to)) {
+      if (to === "read") window.scrollTo(0, 0);
+      else document.getElementById(to)?.scrollIntoView();
+    } else if (index >= 0) {
       if (to === hash()) skip();
       else advance(index);
       if (e.detail) a.blur();
@@ -225,7 +243,7 @@ function App() {
       <div onClick={link}>
         {failed && (
           <div className="notice">
-            The film couldn’t load. All projects and contact details are
+            The 3D view couldn’t load. All projects and contact details are
             available below.
           </div>
         )}
@@ -233,43 +251,78 @@ function App() {
       </div>
     );
   const scene = stops[chapter];
+  const art = item
+    ? artFor(item.id)
+    : route === "career" || route === "vision"
+      ? 4
+      : route === "agents"
+        ? 3
+        : collection(route)
+          ? 1
+          : route === "menu"
+            ? 0
+            : 5;
   return (
     <main
       ref={film}
       onClick={link}
       className={
-        "film" + (quiet ? " stillMode" : "") + (opening ? " opening" : "")
+        journey
+          ? "film journey"
+          : "film" + (quiet ? " stillMode" : "") + (opening ? " opening" : "")
       }
       style={{ "--accent": scene.accent } as CSSProperties}
     >
-      <div className="world" aria-hidden="true">
-        <div className="scenery">
-          {stops.map((o, i) =>
-            loaded.has(i) || i === chapter || i === motion.from ? (
-              <Plate key={o.id} i={i} live={i === chapter} />
-            ) : null,
+      {journey ? (
+        <Boundary onError={() => fail(true)}>
+          <Journey
+            paused={panel}
+            quiet={quiet}
+            sound={sound}
+            toggle={audio}
+            flip={flip}
+            fail={() => fail(true)}
+          />
+        </Boundary>
+      ) : (
+        <>
+          <div className="world" aria-hidden="true">
+            <div className="scenery">
+              {stops.map((o, i) =>
+                loaded.has(i) || i === chapter || i === motion.from ? (
+                  <Plate key={o.id} i={i} live={i === chapter} />
+                ) : null,
+              )}
+            </div>
+            {!quiet && (
+              <Boundary onError={() => fail(true)}>
+                <Suspense>
+                  <Stage paused={panel} fail={() => fail(true)} />
+                </Suspense>
+              </Boundary>
+            )}
+            <div className="grade" />
+          </div>
+          <Header />
+          <div className="title" aria-live="polite" aria-atomic="true">
+            <Story i={chapter} key={take} />
+          </div>
+          <Controls i={chapter} sound={sound} toggle={audio} />
+          {opening && (
+            <button className="skip" onClick={skip}>
+              Skip intro
+            </button>
           )}
-        </div>
-        {!quiet && (
-          <Boundary onError={() => fail(true)}>
-            <Suspense>
-              <Stage paused={panel} fail={() => fail(true)} />
-            </Suspense>
-          </Boundary>
-        )}
-        <div className="grade" />
-      </div>
-      <Header />
-      <div className="title" aria-live="polite" aria-atomic="true">
-        <Story i={chapter} key={take} />
-      </div>
-      <Controls i={chapter} sound={sound} toggle={audio} />
-      {opening && (
-        <button className="skip" onClick={skip}>
-          Skip intro
-        </button>
+        </>
       )}
       <dialog
+        style={
+          {
+            "--art": "url(" + imageOf(art, "-small") + ")",
+            "--accent": stops[art].accent,
+            "--rust": stops[art].accent,
+          } as CSSProperties
+        }
         ref={dialog}
         aria-label={item?.title || route}
         onCancel={(e) => {
@@ -301,7 +354,7 @@ function App() {
             className="close"
             onClick={() => {
               if (isPanel(history.state?.previous))
-                go(linkTo(chapter).slice(1), true);
+                go(journey ? "journey" : linkTo(chapter).slice(1), true);
               else close();
             }}
           >
@@ -329,7 +382,11 @@ function App() {
                 <Resume />
                 <a href="#contact">Contact</a>
               </div>
-              <h4>Chapters</h4>
+              <div className="row">
+                <a href="#journey">3D journey</a>
+                <a href="#read">Read portfolio</a>
+              </div>
+              <h4>Portfolio chapters</h4>
               {stops.map((s, i) => (
                 <a key={s.id} className="chapterLink" href={linkTo(i)}>
                   <span>{num(i)}</span>
@@ -338,12 +395,12 @@ function App() {
                 </a>
               ))}
               <div className="row">
-                <a href="#read">Read portfolio</a>
                 <a href="#replay">Replay intro</a>
               </div>
               <p>
-                Swipe up or press → to move forward. Swipe down or press ← to go
-                back. W and S also change chapters.
+                {journey
+                  ? "Scroll or drag to move, point to look around and select a nearby object to inspect it. Hold W or S to travel, or use the arrow buttons to visit the next stop."
+                  : "Swipe up or press → to move forward. Swipe down or press ← to go back. W and S also change chapters."}
               </p>
               <div className="row">
                 <button

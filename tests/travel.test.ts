@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Drive, end, nearest, span, stepTo } from "../src/journey/drive";
+test("movement clamps excessive bursts, reverses immediately and stops on blur", () => {
+  const d = new Drive();
+  d.move(-500);
+  assert.equal(d.target, 0);
+  for (let i = 0; i < 300; i++) d.move(500);
+  assert(d.target < 3);
+  d.advance(0.04);
+  const pos = d.distance;
+  d.move(-0.5);
+  d.advance(0.04);
+  assert(d.distance < pos);
+  d.stop();
+  d.advance(0.1);
+  assert.equal(d.distance, d.target);
+});
+test("a paused inspection cancels travel and leaves the camera where it was", () => {
+  const d = new Drive();
+  d.seek(end);
+  d.advance(0.7);
+  const at = d.distance;
+  assert(at > 0 && at < end);
+  d.stop();
+  d.paused = true;
+  d.move(33);
+  d.seek(0);
+  d.advance(0.6);
+  assert.equal(d.distance, at);
+  d.paused = false;
+  d.advance(0.2);
+  assert.equal(d.distance, at);
+});
+test("step controls and stop indexing in both directions", () => {
+  assert.equal(stepTo(0, -1), 0);
+  assert.equal(stepTo(span * 2 + 0.01, 1), 3 * span);
+  assert.equal(stepTo(end, 1), end);
+  assert.equal(stepTo(span - 0.02, -1), 0);
+  const d = new Drive();
+  d.seek(end);
+  for (let i = 0; i < 300; i++) d.advance(1 / 60);
+  assert.equal(d.distance, end);
+  assert.equal(nearest(d.distance), 5);
+  d.quiet = true;
+  d.seek(span);
+  assert.equal(d.distance, span);
+});
