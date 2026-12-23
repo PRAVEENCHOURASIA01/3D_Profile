@@ -1,95 +1,144 @@
-import { audible, toggleSound, shutdown, pauseAudio } from "./sound";
 import {
   Component,
   lazy,
   Suspense,
-  useEffect,
   useLayoutEffect,
-  useReducer,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
+  type CSSProperties,
 } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  ArrowUpRight,
-  BookOpen,
-  ChevronsRight,
-  Menu,
-  Mouse,
-  X,
-  ArrowUp,
-  ArrowDown,
-} from "lucide-react";
-import { FaGithub } from "react-icons/fa";
+import { ArrowLeft, X, ArrowUpRight } from "lucide-react";
 import {
   Bio,
   Career,
   Contact,
   Detail,
-  External,
   Index,
   Reading,
   Resume,
   projects,
 } from "./Content";
-import { profile } from "./profile";
-import { state as s, input, jump, stop, skip, save } from "./director";
-import { nearest, stops } from "./route";
+import { Plate, Header, Story, Controls } from "./Story";
+import { stops, num, station, linkTo } from "./route";
+import { memory, hash, reading, listen, motion, cut } from "./director";
+import { audible, toggleSound, pauseAudio, shutdown } from "./sound";
 import "./style.css";
+
 const Stage = lazy(() => import("./world/Stage"));
-const hash = () => location.hash.slice(1);
-const reading = (v: string) => ["read", "work", "reach"].includes(v);
-const station = (v: string) => stops.findIndex((a) => "station/" + a.id === v);
-if (station(hash()) >= 0) jump(station(hash()));
-if (!location.hash && matchMedia("(prefers-reduced-motion: reduce)").matches)
-  history.replaceState(null, "", "#read");
-class Boundary extends Component<{ children: ReactNode }> {
+let webgl: boolean | undefined;
+const prefersStill = matchMedia("(prefers-reduced-motion: reduce)");
+const facets: Record<string, string> = {
+  agents: "Agents & MCP",
+  vision: "Vision",
+  models: "LLMs",
+};
+const collection = (to: string) =>
+  to === "projects" || Object.hasOwn(facets, to);
+const isPanel = (to: string) =>
+  collection(to) ||
+  ["about", "contact", "career", "menu"].includes(to) ||
+  projects.some((p) => "project/" + p.id === to);
+if (!hash() && prefersStill.matches) history.replaceState(null, "", "#read");
+if (hash() === "replay") {
+  history.replaceState(null, "", location.pathname);
+  cut(0, true);
+  motion.opening = true;
+}
+
+class Boundary extends Component<{ children: ReactNode; onError: () => void }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   componentDidCatch() {
-    s.fail();
+    this.props.onError();
   }
   render() {
     return this.state.failed ? null : this.props.children;
   }
 }
+function go(to: string, replace = false) {
+  if (to === hash()) return;
+  history[replace ? "replaceState" : "pushState"](
+    { inside: true, previous: hash() },
+    "",
+    "#" + to,
+  );
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+function advance(i: number) {
+  // Travel is one history entry. Back from any detail restores the same view.
+  go(linkTo(i).slice(1), !isPanel(hash()) && !reading(hash()));
+}
+
 function App() {
-  const [, refresh] = useReducer((n) => n + 1, 0);
-  const [route, setRoute] = useState(hash),
-    [filter, set] = useState(""),
-    [failed, fail] = useState(false);
+  const [route, setRoute] = useState(hash);
+  const [chapter, setChapter] = useState(motion.index);
+  const [filter, setFilter] = useState(facets[route] || "");
+  const [failed, fail] = useState(false);
+  const [quiet, setQuiet] = useState(prefersStill.matches);
+  const [sound, setSound] = useState(false);
+  const [opening, setOpening] = useState(motion.opening && !quiet);
+  const [flip, setFlip] = useState(motion.wheel === "down");
+  const [loaded, setLoaded] = useState(new Set([motion.index]));
+  const [take, setTake] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null),
-    play = useRef<HTMLDivElement>(null);
-  const read = reading(route) || failed,
-    pr = projects.find((i) => "project/" + i.id === route);
-  const panel =
-    !read &&
-    (pr || ["about", "career", "contact", "menu", "projects"].includes(route));
-  const intro = s.intro < 4.5;
-  s.notify = refresh;
-  s.fail = () => fail(true);
-  s.paused = !!panel || read;
+    film = useRef<HTMLElement>(null);
+  const panel = isPanel(route),
+    read = reading(route) || failed;
+  const item = projects.find((p) => "project/" + p.id === route);
+  const restore = useRef<HTMLElement | null>(null);
+  const next = (chapter + 1) % stops.length;
+  function skip() {
+    motion.opening = false;
+    motion.playhead = 1;
+    setOpening(false);
+    memory.set("seen", "1");
+  }
+  function audio() {
+    toggleSound();
+    setSound(audible);
+  }
   useLayoutEffect(() => {
-    document.addEventListener("visibilitychange", pauseAudio);
     const change = () => {
-      const to = hash(),
-        i = station(to);
-      if (i >= 0 && !history.state?.resume) jump(i);
-      if (to === "replay") {
-        history.replaceState(null, "", location.pathname);
-        jump(0, true);
-      }
-      stop();
-      setRoute(hash());
-      s.dirty = true;
-      refresh();
+      let to = hash();
+      const index = station(to),
+        replay = to === "replay";
+      if (index >= 0 || replay) {
+        const goal = replay ? 0 : index;
+        if (goal !== motion.index || replay) {
+          cut(goal, quiet || reading(route));
+          setChapter(goal);
+          motion.opening = replay && !quiet;
+          setOpening(motion.opening);
+          setTake((n) => n + 1);
+        } else skip();
+        if (replay) {
+          history.replaceState(null, "", location.pathname);
+          to = "";
+        }
+      } else if (isPanel(to) || reading(to)) skip();
+      if (collection(to)) setFilter(history.state?.filter ?? facets[to] ?? "");
+      setFlip(motion.wheel === "down");
+      setRoute(to);
+    };
+    const still = () => {
+      setQuiet(prefersStill.matches);
+      if (prefersStill.matches) go("read");
     };
     window.addEventListener("hashchange", change);
+    prefersStill.addEventListener("change", still);
     return () => {
       window.removeEventListener("hashchange", change);
+      prefersStill.removeEventListener("change", still);
+    };
+  }, [route, quiet]);
+  useEffect(() => {
+    document.addEventListener("visibilitychange", pauseAudio);
+    return () => {
       document.removeEventListener("visibilitychange", pauseAudio);
       shutdown();
     };
@@ -97,198 +146,132 @@ function App() {
   useEffect(() => {
     if (read) {
       shutdown();
-      s.ready = false;
-      if (route === "work" || route === "reach")
+      setSound(false);
+      if (route === "work" || route === "experience" || route === "reach")
         document.getElementById(route)?.scrollIntoView();
       else window.scrollTo(0, 0);
       return;
     }
-    if (!s.ready && !document.createElement("canvas").getContext("webgl2")) {
+    if (panel) return;
+    const el = film.current!;
+    if (!quiet && webgl === undefined)
+      webgl = !!document.createElement("canvas").getContext("webgl2");
+    if (webgl === false) {
       fail(true);
       return;
     }
-    const off = input(play.current!);
-    return off;
-  }, [read, route]);
+    const stop = listen(el, advance, skip);
+    const warm = window.setTimeout(
+      () => setLoaded((prev) => new Set([...prev, chapter, next])),
+      550,
+    );
+    const intro = opening ? window.setTimeout(skip, 3600) : undefined;
+    return () => {
+      stop();
+      clearTimeout(warm);
+      clearTimeout(intro);
+    };
+  }, [read, panel, chapter, route, opening, next, take]);
   useLayoutEffect(() => {
     const el = dialog.current;
     if (!el) return;
     if (panel) {
-      el.showModal();
+      if (!el.open) {
+        restore.current = document.activeElement as HTMLElement;
+        el.showModal();
+      }
       el.scrollTop = 0;
-      el.querySelector("button")?.focus();
-    } else el.close();
+      el.querySelector<HTMLButtonElement>(".close")?.focus({
+        preventScroll: true,
+      });
+    } else if (el.open) {
+      el.close();
+      restore.current?.focus({ preventScroll: true });
+    }
   }, [panel, route]);
+  useLayoutEffect(() => {
+    if (!read) film.current?.scrollTo(0, 0);
+  }, [chapter, read]);
   function close() {
     if (history.state?.inside) history.back();
-    else {
-      history.replaceState(null, "", location.pathname);
-      setRoute("");
-      s.dirty = true;
-    }
+    else go(linkTo(chapter).slice(1), true);
   }
   function link(e: React.MouseEvent) {
     const a = (e.target as Element).closest("a");
-    if (!a || !a.hash || a.target || e.metaKey || e.ctrlKey || e.shiftKey)
+    if (
+      !a?.hash ||
+      a.target ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey
+    )
       return;
     e.preventDefault();
-    if (station(hash()) >= 0 && station(a.hash.slice(1)) < 0)
-      history.replaceState(
-        { ...history.state, resume: true },
-        "",
-        location.href,
-      );
-    if (station(a.hash.slice(1)) >= 0)
-      (document.activeElement as HTMLElement)?.blur();
-    history.pushState({ inside: true }, "", a.hash);
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    const to = a.hash.slice(1),
+      index = station(to);
+    if (index >= 0) {
+      if (to === hash()) skip();
+      else advance(index);
+      if (e.detail) a.blur();
+    } else if (to !== hash()) {
+      if (collection(route))
+        history.replaceState({ ...history.state, filter }, "", location.href);
+      go(to);
+    }
   }
   if (read)
     return (
       <div onClick={link}>
-        {failed && <p className="error">3D unavailable · Reading view</p>}
-        <Reading live={!failed} />
+        {failed && (
+          <div className="notice">
+            The film couldn’t load. All projects and contact details are
+            available below.
+          </div>
+        )}
+        <Reading live film={!failed} />
       </div>
     );
-  const i = s.active >= 0 ? s.active : nearest(s.distance),
-    room = stops[i];
+  const scene = stops[chapter];
   return (
-    <div ref={play} className="play" onClick={link}>
-      <div
-        aria-hidden="true"
-        className="stage"
-        style={{ opacity: s.ready ? 1 : 0 }}
-      >
-        <Boundary>
-          <Suspense>
-            <Stage />
-          </Suspense>
-        </Boundary>
-      </div>
-      <div className="shutter" />
-      <div className="shade" />
-      <header>
-        <a className="brand" href="#about">
-          <img src="/chip.svg" alt="" />
-          <span>
-            Praveen Chourasia<small>AI Engineer</small>
-          </span>
-        </a>
-        <nav>
-          <a href="#projects">Projects</a>
-          <Resume />
-          <a href="#contact">Contact</a>
-          <a href="#menu" aria-label="Menu">
-            <Menu />
-          </a>
-        </nav>
-      </header>
-      {intro ? (
-        <>
-          <div className="hero">
-            <span className="eyebrow">Inside the GPU</span>
-            <h1>
-              Praveen
-              <br />
-              Chourasia
-            </h1>
-            <h3>AI Engineer</h3>
-          </div>
-          <button className="skip" onClick={skip}>
-            Skip intro <ChevronsRight size={17} />
-          </button>
-        </>
-      ) : null}
-      <div
-        className="trace"
-        style={{ visibility: intro ? "hidden" : "visible" }}
-      >
-        {stops.map((o, n) => (
-          <a
-            key={o.id}
-            href={"#station/" + o.id}
-            title={o.name}
-            aria-label={o.name}
-            aria-current={n === i ? "step" : undefined}
-          >
-            <i />0{n + 1}
-          </a>
-        ))}
-      </div>
-      <svg className="leader" aria-hidden="true">
-        <line stroke="#85d9e8" strokeWidth="2" />
-      </svg>
-      <div className="plaque" hidden>
-        <span className="eyebrow">
-          {room.tag}
-          {i === 0 ? "  /  −10 m" : ""}
-        </span>
-        <strong>{room.title}</strong>
-        {i === 5 ? (
-          <>
-            <External href={profile.social.github} styleName="primary">
-              <FaGithub />
-              GitHub
-            </External>
-            <External href={profile.social.linkedin}>LinkedIn</External>
-            <a href={"mailto:" + profile.contact.email}>Email</a>
-            <Resume />
-          </>
-        ) : (
-          <a href={"#" + room.to}>
-            {room.label} <ArrowUpRight size={17} />
-          </a>
-        )}
-        {i === 2 && (
-          <a href="#project/rag-lens">
-            RAG Lens <ArrowUpRight size={16} />
-          </a>
-        )}
-      </div>
-      {!intro && (
-        <>
-          <div className="where">
-            <span className="eyebrow">
-              Inside the GPU &nbsp; / &nbsp; 0{i + 1}
-            </span>
-            <h3>{room.name}</h3>
-          </div>
-          {i !== 5 ? (
-            <div className="hint">
-              <Mouse size={17} />
-              Scroll {s.flip ? "↓" : "↑"} to walk
-            </div>
-          ) : (
-            <div className="finish">
-              <a href="#projects">Explore all projects</a>
-              <a href="#station/landing">Back to start</a>
-              <a href="#replay">Replay intro</a>
-            </div>
+    <main
+      ref={film}
+      onClick={link}
+      className={
+        "film" + (quiet ? " stillMode" : "") + (opening ? " opening" : "")
+      }
+      style={{ "--accent": scene.accent } as CSSProperties}
+    >
+      <div className="world" aria-hidden="true">
+        <div className="scenery">
+          {stops.map((o, i) =>
+            loaded.has(i) || i === chapter || i === motion.from ? (
+              <Plate key={o.id} i={i} live={i === chapter} />
+            ) : null,
           )}
-          <div className="pad">
-            <small>Swipe up to walk</small>
-            {[1, -1].map((v) => (
-              <button
-                key={v}
-                aria-label={v === 1 ? "Walk forward" : "Walk back"}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  s.direction = v;
-                }}
-                onLostPointerCapture={() => (s.direction = 0)}
-              >
-                {v === 1 ? <ArrowUp /> : <ArrowDown />}
-              </button>
-            ))}
-          </div>
-        </>
+        </div>
+        {!quiet && (
+          <Boundary onError={() => fail(true)}>
+            <Suspense>
+              <Stage paused={panel} fail={() => fail(true)} />
+            </Suspense>
+          </Boundary>
+        )}
+        <div className="grade" />
+      </div>
+      <Header />
+      <div className="title" aria-live="polite" aria-atomic="true">
+        <Story i={chapter} key={take} />
+      </div>
+      <Controls i={chapter} sound={sound} toggle={audio} />
+      {opening && (
+        <button className="skip" onClick={skip}>
+          Skip intro
+        </button>
       )}
-      <a className="read" href="#read">
-        <BookOpen size={17} /> Read portfolio
-      </a>
       <dialog
         ref={dialog}
-        aria-label={pr?.title || route}
+        aria-label={item?.title || route}
         onCancel={(e) => {
           e.preventDefault();
           close();
@@ -302,58 +285,83 @@ function App() {
         }}
       >
         <div className="bar">
-          <a href="#projects">Project index</a>
-          <button aria-label="Close" onClick={close}>
-            <X />
+          {isPanel(history.state?.previous) && history.state?.inside ? (
+            <button onClick={close}>
+              <ArrowLeft size={16} />
+              Back
+            </button>
+          ) : (
+            <a href={collection(route) ? "#about" : "#projects"}>
+              {collection(route) ? "About Praveen" : "All projects"}
+              <ArrowUpRight size={16} />
+            </a>
+          )}
+          <button
+            aria-label="Close"
+            className="close"
+            onClick={() => {
+              if (isPanel(history.state?.previous))
+                go(linkTo(chapter).slice(1), true);
+              else close();
+            }}
+          >
+            <X size={21} />
           </button>
         </div>
-        {pr ? (
-          <Detail item={pr} />
-        ) : route === "about" ? (
-          <Bio />
-        ) : route === "career" ? (
-          <Career />
-        ) : route === "projects" ? (
-          <Index filter={filter} set={set} />
-        ) : route === "contact" ? (
-          <Contact />
-        ) : route === "menu" ? (
-          <>
-            <h2>Inside the GPU</h2>
-            <div className="row">
-              <a href="#about">About</a>
-              <a href="#career">Career</a>
-              <a href="#read">Read portfolio</a>
-            </div>
-            {stops.map((o, n) => (
-              <a key={o.id} className="project" href={"#station/" + o.id}>
-                0{n + 1} / {o.name}
-              </a>
-            ))}
-            <p>Walk with W / S or ↑ / ↓. Swipe up on touch.</p>
-            <button
-              aria-pressed={audible}
-              onClick={() => {
-                toggleSound();
-                refresh();
-              }}
-            >
-              Sound · {audible ? "On" : "Off"}
-            </button>{" "}
-            <button
-              onClick={() => {
-                s.flip = !s.flip;
-                save();
-                refresh();
-              }}
-            >
-              Wheel forward · {s.flip ? "Down" : "Up"} ↕
-            </button>{" "}
-            <a href="#replay">Replay intro</a>
-          </>
-        ) : null}
+        <div className="paper">
+          {item ? (
+            <Detail key={item.id} item={item} />
+          ) : route === "about" ? (
+            <Bio />
+          ) : route === "career" ? (
+            <Career />
+          ) : collection(route) ? (
+            <Index filter={filter} set={setFilter} />
+          ) : route === "contact" ? (
+            <Contact />
+          ) : route === "menu" ? (
+            <>
+              <h2>Inside the GPU</h2>
+              <div className="row">
+                <a href="#about">About</a>
+                <a href="#projects">Projects</a>
+                <a href="#career">Experience</a>
+                <Resume />
+                <a href="#contact">Contact</a>
+              </div>
+              <h4>Chapters</h4>
+              {stops.map((s, i) => (
+                <a key={s.id} className="chapterLink" href={linkTo(i)}>
+                  <span>{num(i)}</span>
+                  {s.name}
+                  <ArrowUpRight size={18} />
+                </a>
+              ))}
+              <div className="row">
+                <a href="#read">Read portfolio</a>
+                <a href="#replay">Replay intro</a>
+              </div>
+              <p>
+                Swipe up or press → to move forward. Swipe down or press ← to go
+                back. W and S also change chapters.
+              </p>
+              <div className="row">
+                <button
+                  onClick={() => {
+                    motion.wheel = flip ? "up" : "down";
+                    memory.set("wheel", motion.wheel);
+                    setFlip(!flip);
+                  }}
+                >
+                  Scroll forward · {flip ? "Down" : "Up"} ↕
+                </button>
+                <button onClick={audio}>Sound · {sound ? "On" : "Off"}</button>
+              </div>
+            </>
+          ) : null}
+        </div>
       </dialog>
-    </div>
+    </main>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

@@ -1,40 +1,20 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync, writeFileSync } from "node:fs";
-import { Reading, Resume } from "../src/Content";
-import { profile } from "../src/profile";
+import { Reading } from "../src/Content";
+import { Header, Plate, Story } from "../src/Story";
 const file = "dist/index.html";
 const site = process.env.SITE_URL;
 const content = renderToStaticMarkup(
   <>
-    <div className="play boot">
-      <div className="shade" />
-      <header>
-        <a className="brand" href="#read">
-          <img src="/chip.svg" alt="" />
-          <span>
-            {profile.name}
-            <small>{profile.title}</small>
-          </span>
-        </a>
-        <nav>
-          <a href="#work">Projects</a>
-          <Resume />
-          <a href="#reach">Contact</a>
-        </nav>
-      </header>
-      <div className="hero">
-        <span className="eyebrow">Inside the GPU</span>
-        <h1>
-          Praveen
-          <br />
-          Chourasia
-        </h1>
-        <h3>AI Engineer</h3>
-      </div>
-      <a className="read" href="#read">
-        Read portfolio
-      </a>
+    <div className="film boot">
+      <Plate i={0} />
+      <div className="grade" />
+      <Header staticMode />
+      <Story i={0} staticMode />
+      <footer>
+        <a href="#read">Read portfolio ↓</a>
+      </footer>
     </div>
     <div id="read">
       <Reading />

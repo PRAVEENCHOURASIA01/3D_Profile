@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { profile } from "../src/profile";
-import { integrate, nearest, stops, end, groups } from "../src/route";
-import { point } from "../src/world/route";
-
-test("snapshot and all exhibit targets", () => {
+import { stops, station, linkTo, imageOf, groups } from "../src/route";
+import { curves } from "../src/world/light";
+test("all content and supplied destinations", () => {
   const ids = new Set(profile.projects.map((p) => p.id));
   assert.deepEqual(
     [ids.size, profile.experience.length, profile.achievements.length],
@@ -15,25 +15,23 @@ test("snapshot and all exhibit targets", () => {
     for (const link of [item.github, item.demo])
       if (link) assert.equal(new URL(link).protocol, "https:");
 });
-test("bounded travel and symmetric braking within 200 ms", () => {
-  for (const hz of [24, 30, 60, 120]) {
-    for (const direction of [1, -1]) {
-      let pos = 40,
-        speed = 0;
-      for (let i = 0; i < hz; i++)
-        ({ pos, speed } = integrate(pos, speed, direction * 1.78, 1 / hz));
-      assert(Math.abs(pos - 40 - 1.72 * direction) < 0.05);
-      for (let i = 0; i < hz * 0.2; i++)
-        ({ pos, speed } = integrate(pos, speed, 0, 1 / hz));
-      assert(Math.abs(speed) < 0.02);
+test("all six chapter addresses and image variants", () => {
+  assert.equal(stops.length, 6);
+  for (const [i, chapter] of stops.entries()) {
+    assert.equal(station(linkTo(i).slice(1)), i);
+    for (const variant of ["", "-small", "-thumb"])
+      assert(existsSync("public" + imageOf(i, variant)));
+    for (const [, to] of chapter.links)
+      if (to.startsWith("project/"))
+        assert(profile.projects.some((p) => "project/" + p.id === to));
+  }
+});
+test("optical paths stay in front of lens at rest", () => {
+  assert.equal(curves.length, stops.length);
+  for (const curve of curves) {
+    for (const v of curve.getPoints(100)) {
+      assert(Number.isFinite(v.x + v.y + v.z));
+      assert(v.z > 0.1);
     }
   }
-  assert.equal(integrate(end, 2, 2, 1 / 30).pos, end);
-  assert.equal(integrate(0, -2, -2, 1 / 30).pos, 0);
-});
-test("continuous arc-length sampling and unique stations", () => {
-  for (const [i, station] of stops.entries())
-    assert.equal(nearest(station.at), i);
-  for (let d = 0.1; d < end; d += 0.1)
-    assert(Math.abs(point(d).distanceTo(point(d - 0.1)) - 0.1) < 0.005);
 });

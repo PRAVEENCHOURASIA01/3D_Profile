@@ -1,17 +1,19 @@
 # Inside the GPU
 
-Praveen Chourasia’s interactive portfolio. The six-stop GPU is an artistic interpretation. All content and graphics run locally in the browser.
+Praveen Chourasia’s AI engineering portfolio. The introduction and five more chapters combine first-person camera moves with a searchable HTML portfolio. The six cinematic settings are artistic interpretations. The project views contain the real data, résumé and project photographs.
 
 ## Run
 
-Use Node 22.13+ or a current LTS release and npm. Tested with Node 26.15.
+Use Node 22.13+ or a current LTS version with npm. Tested with Node 26.15.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Wheel up, swipe up or hold W / ↑ to advance. Reverse with wheel down or S / ↓. Change wheel direction, turn on sound or replay the intro in Menu. Escape closes a panel or skips the intro. Use the six stops to jump directly. Try `/#project/precedent`, `/#station/io` and `/#read`. Session storage remembers travel and wheel direction. Audio requires a new user gesture on each page load.
+Select **Explore my work** or the next chapter preview, swipe up, or use → or W to advance. Go back with ← or S. The first wheel gesture on the introduction chooses the forward direction. The menu lets you reverse that preference. Larger screens have a six-part timeline. On compact screens the chapter count opens the full list. The sound control is opt-in. Escape skips the opening or goes back one level in a panel.
+
+Use the top navigation for immediate access to projects, résumé and contact. Direct addresses include `/#project/precedent`, `/#station/io`, `/#career` and `/#read`. The chapter, wheel preference and opening state are session-local. Reduced motion opens reading mode by default.
 
 ## Check and build
 
@@ -22,27 +24,24 @@ npm run build
 npm run preview -- --host 127.0.0.1
 ```
 
-The build type-checks and embeds the reading edition. Test that feature on the preview server, since Vite development mode only serves the React entry point. In another terminal, with Chromium installed via `npx playwright install chromium`, run the following commands separately.
+The production build also runs TypeScript checks and writes the HTML reading edition to the root page. Test JavaScript-disabled access on the preview server. The dev server runs the interactive entry point only.
+
+With the preview running on port 4173, use a second terminal for the following checks.
 
 ```sh
+npx playwright install chromium
 npm run browser
-npm run walk
-node scripts/capture.mjs
+npm run capture
 ```
 
-The preview tests use port 4173. The first exercises controls, links, mobile layouts and fallback behavior. The second takes about three minutes to measure three continuous walks. The last saves a WebM. Screenshots and recordings stay in the ignored `.captures/` directory. The browser suite intercepts the external GitHub popup to verify its URL without requiring a live connection. Run `node scripts/check-links.mjs` separately for unauthenticated network checks of supplied destinations.
+The browser suite saves local screenshots under `.captures/film/`. It verifies the GitHub popup URL while substituting a local response for the external page. Use `node scripts/check-links.mjs` separately to check public destinations. The capture command records a silent WebM of all six chapters and updates the tracked `public/social.jpg`. Rebuild after replacing it.
 
-Serve the contents of `dist/` at the root of any static origin with HTTPS for clipboard access. Hash navigation needs no rewrite rules. Set `SITE_URL` to the eventual public HTTPS origin at build time to emit a canonical URL and absolute social image URL. No site has been deployed by this project.
+Serve `dist/` at the root of a static HTTPS origin. No rewrites are needed for hash routes. HTTPS enables clipboard access outside localhost. Set `SITE_URL` at build time to set the canonical URL and absolute social preview URL after a host is chosen.
 
-## Edit
+## Edit the portfolio
 
-- Update `src/profile.ts` and replace matching files in `public/`. Check the résumé date and source links before publishing. Keep project IDs stable.
-- `src/route.ts` holds station positions, actions, related projects and movement integration. `src/director.ts` owns travel, damping inputs, session persistence and turns. Keep stride length aligned with the stance excursion in `src/world/engineer.ts`.
-- `src/world/Stage.tsx` controls framing, shadow cadence and pixel ratio. `intro.ts`, `route.ts` and `exhibits.ts` contain the bench, path and individual rooms. The geometry is generated locally and grouped by distance. The renderer retains the small shared scene in memory and culls sectors instead of fetching model files during a walk.
-- With the dev server at port 5173, `npm run posters` refreshes both WebP posters and writes review frames in `.captures/`. Update `public/social.jpg` from the identity frame after changing the hero. See [asset credits](ASSETS.md).
-
-## Animation handoff
-
-The original engineer uses procedural skinning, rigid armour, a distance-based gait and analytic two-link leg poses. This is a stylized real-time suit, with limited hand articulation and simulated contact shadows. The die cut uses a short shutter. There is no motion-capture library, physical cloth simulation or cinematic depth-of-field pass.
-
-For another animation pass, supply a redistribution-cleared human skeleton with a fitted graphite suit and gloves, 1.82 m tall, Y up, facing −Z, boots at the origin. Export a GLB with in-place Idle, Brace, Walk, FastWalk, Backstep, Turn, Jump, Fall and Land clips. Replace the factory in `src/world/engineer.ts` behind its root/pose interface, drive a Three.js AnimationMixer from the existing phase and intro clocks and calibrate foot markers against the current 1.56 m stride. Preserve the helmet, coil pack, left lamp, shadow anchors and current material palette. Check wrist contact during shrink and boot slip on short reversals.
+- Update personal information, metrics, links and categories in `src/profile.ts`. Keep IDs stable. Chapter titles, summaries, calls to action, grading accents and framing live in `src/route.ts`. The introduction and chapters have separate editorial summaries. Review both after changing project results.
+- `src/Content.tsx` provides the biography, index, experience, case studies and reading edition. `src/Story.tsx` contains the shared first frame and navigation. `src/director.ts` handles input.
+- `src/world/Stage.tsx` controls lens placement, transition timing and adaptive resolution. The rendered layers include metal fins, projected wire ribbons, depth-dependent dust and light shafts. The chapter backgrounds are stationary cinematic artwork. Hardware and light move in WebGL over those backgrounds.
+- To replace a film background, run `node scripts/encode.mjs landing path/to/scene.png`, substituting the matching chapter ID. Use a wide 16:9 source. Align the subject with the chapter focus and update the light paths in `src/world/light.ts`. Check phone framing as well as desktop.
+- See [credits](ASSETS.md) and [local test results](TESTING.md).

@@ -9,7 +9,7 @@ const browser = await chromium.launch({
     process.platform === "darwin" ? ["--enable-gpu", "--use-angle=metal"] : [],
 });
 console.log(cpus()[0].model, browser.version());
-mkdirSync(".captures", { recursive: true });
+mkdirSync(".captures/film", { recursive: true });
 const viewport = { width: 1440, height: 900 };
 const errors = [];
 const monitor = (p) => {
@@ -21,7 +21,7 @@ const monitor = (p) => {
 };
 const shot = async (p, name) => {
   await p.waitForTimeout(180);
-  await p.screenshot({ path: ".captures/" + name + ".jpg", quality: 93 });
+  await p.screenshot({ path: ".captures/film/" + name + ".jpg", quality: 93 });
 };
 const metrics = async (p, n) => {
   const data = await p.evaluate(async (n) => {
@@ -81,15 +81,15 @@ try {
   const wait = (ms) => p.waitForTimeout(ms);
   const visible = (selector) =>
     p.locator(selector).first().waitFor({ state: "visible" });
-  const progress = () =>
-    p
-      .locator(".trace")
-      .evaluate((el) => parseFloat(el.style.getPropertyValue("--progress")));
+  const at = async (id) => visible(".caption." + id);
   await p.goto(base);
   await visible(".skip");
-  await shot(p, "first");
-  await visible(".plaque a");
-  await shot(p, "desktop");
+  await visible("canvas");
+  await shot(p, "opening");
+  await p.keyboard.press("Escape");
+  await at("landing");
+  await wait(900);
+  await shot(p, "landing");
   console.log(
     "resources",
     await p.evaluate(() =>
@@ -99,45 +99,33 @@ try {
       ].map((e) => [e.name.split("/").pop(), e.encodedBodySize]),
     ),
   );
-  await click(".plaque a");
+  await click(".bioLink");
   await visible("dialog .portrait");
+  await shot(p, "bio");
   await p.keyboard.press("Escape");
-  await wait(240);
+  await wait(210);
   assert(
-    await p
-      .locator(".plaque a")
-      .first()
-      .evaluate((el) => el === document.activeElement),
-    "restore focus",
+    await p.locator(".bioLink").evaluate((el) => document.activeElement === el),
   );
-  await p.mouse.click(470, 620);
-  await p.keyboard.down("w");
-  await metrics(p, 210);
-  await p.keyboard.up("w");
-  await wait(280);
-  const ahead = await progress();
-  assert(ahead > 1);
-  await p.keyboard.down("ArrowDown");
-  await wait(680);
-  await p.keyboard.up("ArrowDown");
-  await wait(280);
-  assert((await progress()) < ahead);
-  const before = await progress();
+  await p.mouse.click(770, 515);
+  await p.keyboard.press("w");
+  await at("compute");
+  await metrics(p, 180);
+  await p.keyboard.press("s");
+  await at("landing");
+  await wait(980);
   for (let j = 0; j < 12; j++) await p.mouse.wheel(0, -100);
-  await wait(320);
-  const after = await progress();
-  assert(after > before);
-  await wait(200);
-  assert(Math.abs((await progress()) - after) < 0.004);
-  await click('[href="#menu"]');
+  await wait(720);
+  await at("compute");
+  await click('.filmOptions [href="#menu"]');
   await p.getByText("Sound · Off").click();
   await p.getByText("Sound · On").click();
-  await p.getByText("Wheel forward", { exact: false }).click();
-  await click("[aria-label=Close]");
-  await wait(220);
-  await p.mouse.wheel(0, 100);
-  await wait(350);
-  assert((await progress()) > after);
+  await p.getByText("Scroll forward", { exact: false }).click();
+  await click(".close");
+  await wait(320);
+  await p.mouse.wheel(0, 180);
+  await at("memory");
+  await wait(550);
   await click('header [href="#projects"]');
   await visible("dialog .project");
   assert.equal(await p.locator("dialog .project").count(), 15);
@@ -169,9 +157,9 @@ try {
   const cdp = await p.context().newCDPSession(p);
   for (let j = 0; j < 3; j++) {
     for (const id of stops) {
-      await click('.trace [href="#station/' + id + '"]');
-      await visible(".plaque a");
-      await wait(170);
+      await click('.sequence [href="#station/' + id + '"]');
+      await at(id);
+      await wait(j === 0 ? 1750 : 185);
       if (j === 0) await shot(p, id + "-final");
     }
     await cdp.send("HeapProfiler.collectGarbage");
@@ -188,38 +176,38 @@ try {
     .route(gh, (r) => r.fulfill({ body: "Profile destination test" }));
   const [popup] = await Promise.all([
     p.waitForEvent("popup"),
-    click(".plaque .primary"),
+    click(".io .cta"),
   ]);
   await popup.waitForLoadState();
   assert.equal(popup.url(), gh);
   await popup.close();
   await p.bringToFront();
-  assert.equal(await progress(), 100);
-  await click('[href="#replay"]');
+  await at("io");
+  await click(".next");
   await visible(".skip");
-  await wait(2730);
+  await wait(850);
   await p.keyboard.press("Escape");
-  await visible(".plaque a");
-  await click('[href="#menu"]');
+  await at("landing");
+  await click('.filmOptions [href="#menu"]');
   await click('dialog [href="#replay"]');
   await visible(".skip");
   await p.mouse.wheel(0, 100);
-  await wait(420);
-  assert((await progress()) > 0);
+  await at("compute");
   await p.goto(base + "#project/precedent");
   await p.reload();
   await visible("dialog article");
-  await click("[aria-label=Close]");
-  await visible(".trace");
-  await click('.trace [href="#station/compute"]');
-  await wait(300);
-  await click(".plaque a");
+  await click(".close");
+  await visible(".sequence");
+  await click('.sequence [href="#station/compute"]');
+  await at("compute");
+  await wait(720);
+  await click(".compute .cta");
   await p.getByText("Next token", { exact: false }).click();
   await p.keyboard.press("Escape");
-  await wait(200);
-  await click('.trace [href="#station/memory"]');
   await wait(300);
-  await click('.plaque [href="#project/rag-lens"]');
+  await click('.sequence [href="#station/memory"]');
+  await wait(840);
+  await click('.memory [href="#project/rag-lens"]');
   await p.getByRole("button", { name: /Hybrid/ }).press("Enter");
   assert.equal(
     await p.locator("aside button[aria-pressed=true]").innerText(),
@@ -227,9 +215,15 @@ try {
   );
   await shot(p, "rag");
   await p.keyboard.press("Escape");
-  await wait(300);
+  await wait(240);
+  await click('header [href="#career"]');
+  assert.equal(await p.locator(".job").count(), 5);
+  assert.equal(await p.locator(".award").count(), 5);
+  await shot(p, "career");
+  await click(".close");
+  await wait(240);
   await p.reload();
-  await visible(".plaque a");
+  await at("memory");
   assert(!(await p.locator(".skip").count()));
   await p.close();
   console.log("desktop checks passed");
@@ -242,7 +236,8 @@ try {
   monitor(phone);
   await init(phone);
   await phone.goto(base + "#station/landing");
-  await phone.waitForSelector(".plaque a");
+  await phone.waitForSelector("canvas");
+  await phone.waitForTimeout(920);
   await shot(phone, "portrait");
   const session = await phone.context().newCDPSession(phone);
   await session.send("Input.dispatchTouchEvent", {
@@ -261,32 +256,37 @@ try {
     touchPoints: [],
   });
   await phone.waitForTimeout(300);
-  assert(
-    await phone
-      .locator(".trace")
-      .evaluate(
-        (el) => parseFloat(el.style.getPropertyValue("--progress")) > 0,
-      ),
-  );
-  await phone.keyboard.down("w");
+  await phone.waitForSelector(".caption.compute");
   await metrics(phone, 160);
-  await phone.keyboard.up("w");
   for (const [width, height] of [
     [360, 800],
     [844, 390],
   ]) {
     await phone.setViewportSize({ width, height });
-    await phone.locator(".brand").tap();
-    await phone.waitForSelector("dialog .portrait");
-    await shot(phone, "bio" + width);
-    await phone.locator("dialog [aria-label=Close]").tap();
+    await phone.locator('header [href="#projects"]').tap();
+    await phone.waitForSelector("dialog .project");
+    await shot(phone, "projects" + width);
+    await phone.locator(".close").tap();
     await phone.waitForTimeout(300);
     await shot(phone, "play" + width);
   }
   await phone.setViewportSize({ width: 360, height: 800 });
-  await phone.locator('.trace [href="#station/io"]').tap();
-  await phone.waitForSelector(".plaque .primary");
-  await shot(phone, "mobile-edge");
+  for (const id of ["landing", "compute", "memory", "tools", "vision", "io"]) {
+    await phone.locator(".pick").tap();
+    await phone.locator('dialog [href="#station/' + id + '"]').tap();
+    await phone.waitForSelector(".caption." + id);
+    await phone.waitForTimeout(1670);
+    await shot(phone, "mobile-" + id);
+    console.log(
+      id,
+      await phone
+        .locator("main")
+        .evaluate((e) => [
+          e.scrollWidth - e.clientWidth,
+          e.scrollHeight - e.clientHeight,
+        ]),
+    );
+  }
   await phone.locator('header [href="#projects"]').tap();
   await phone.waitForSelector("dialog .project");
   await phone.evaluate(
@@ -323,7 +323,7 @@ try {
       );
     }
     if (mode === "slow") {
-      await tab.locator(".read").click();
+      await tab.locator('footer [href="#read"]').click();
     }
     await tab.waitForSelector(".reader");
     assert.equal(await tab.locator("article").count(), 15);

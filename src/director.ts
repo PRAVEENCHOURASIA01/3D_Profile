@@ -1,182 +1,157 @@
-import { clamp, end, integrate, nearest, stops } from "./route";
-const get = (key: string) => {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-export const state = {
-  distance: clamp(Number(get("distance")) || 0, 0, end),
-  speed: 0,
-  phase: 0,
-  yaw: 0,
-  heading: 1,
-  reverse: 0,
-  intro: location.hash || get("seen") ? 5 : 0,
-  time: 0,
-  paused: false,
-  flip: get("wheel") === "true",
-  ready: false,
-  direction: 0,
-  impulse: 0,
-  until: 0,
-  active: -1,
-  low: false,
-  dirty: true,
-  notify: () => {},
-  fail: () => {},
-};
-export function save() {
-  try {
-    sessionStorage.setItem("distance", String(state.distance));
-    sessionStorage.setItem("wheel", String(state.flip));
-    if (state.intro >= 4.5) sessionStorage.setItem("seen", "1");
-  } catch {
-    /* Storage is optional. */
-  }
-}
-export function stop() {
-  Object.assign(state, { speed: 0, direction: 0, impulse: 0, until: 0 });
-  save();
-}
-export function jump(i: number, replay = false) {
-  stop();
-  Object.assign(state, {
-    distance: stops[i].at,
-    intro: replay ? 0 : 5,
-    phase: 0,
-    heading: 1,
-    yaw: 0,
-    active: -1,
-    reverse: 0,
-    dirty: true,
-  });
-  save();
-  state.notify();
-}
-export function skip() {
-  if (state.intro < 4.5) {
-    state.intro = 4.5;
-    state.notify();
-    save();
-  }
-}
-export function step(dt: number) {
-  const s = state;
-  if (s.paused) return;
-  s.time += dt;
-  if (s.intro < 4.5) {
-    s.intro += dt;
-    if (s.intro >= 4.5) {
-      save();
-      s.notify();
+import { clamp, stops, station } from "./route";
+
+export const hash = () => location.hash.slice(1);
+export const reading = (v: string) =>
+  ["read", "work", "reach", "experience"].includes(v);
+export const memory = {
+  get(key: string) {
+    try {
+      return sessionStorage.getItem("film." + key);
+    } catch {
+      return null;
     }
-    return;
-  }
-  const before = s.distance;
-  const target =
-    s.direction * 1.78 || (performance.now() < s.until ? s.impulse : 0);
-  const { pos, speed } = integrate(before, s.speed, target, dt);
-  s.distance = pos;
-  s.speed = Math.abs(speed) < 0.01 ? 0 : speed;
-  const delta = pos - before;
-  if (delta < 0) {
-    s.reverse -= delta;
-    if (s.reverse > 0.46) s.heading = -1;
-  }
-  if (delta > 0) {
-    s.reverse = 0;
-    s.heading = 1;
-  }
-  s.yaw +=
-    (s.heading === 1 ? -s.yaw : Math.PI - s.yaw) * (1 - Math.exp(-dt * 14));
-  s.phase = (1 + s.phase + (delta * (s.yaw > Math.PI / 2 ? -1 : 1)) / 1.56) % 1;
-  const i = nearest(pos);
-  const next =
-    Math.abs(pos - stops[i].at) < (s.active === i ? 5.7 : 5.2) ? i : -1;
-  if (nearest(before) !== i) s.notify();
-  if (s.active !== next) {
-    s.active = next;
-    s.notify();
-    save();
-  }
-}
-export function input(el: HTMLElement) {
-  const s = state;
-  const wheel = (e: WheelEvent) => {
-    if (s.paused || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    e.preventDefault();
-    impulse(
-      e.deltaY *
-        (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 420 : 1) *
-        (s.flip ? 1 : -1),
-    );
-  };
-  function impulse(delta: number) {
-    if (Math.abs(delta) < 0.55) return;
-    skip();
-    s.impulse = Math.sign(delta) * clamp(Math.abs(delta) * 0.13, 0.43, 2.6);
-    s.until = performance.now() + 85;
-  }
-  let y = 0;
-  function start(e: TouchEvent) {
-    y = e.touches[0].clientY;
-  }
-  function move(e: TouchEvent) {
-    if (s.paused || e.touches.length !== 1) return;
-    const next = e.touches[0].clientY;
-    if (Math.abs(y - next) > 2) {
-      impulse((y - next) * 2);
-      y = next;
+  },
+  set(key: string, value: string) {
+    try {
+      sessionStorage.setItem("film." + key, value);
+    } catch {
+      /* optional */
     }
+  },
+};
+const initial = station(hash());
+export const motion = {
+  index:
+    initial >= 0
+      ? initial
+      : clamp(Number(memory.get("chapter")) || 0, 0, stops.length - 1),
+  from: initial >= 0 ? initial : 0,
+  playhead: 1,
+  opening: !hash() && !memory.get("seen"),
+  pointerX: 0,
+  pointerY: 0,
+  wheel: memory.get("wheel") || "auto",
+};
+
+export function cut(to: number, instant = false) {
+  const previous = motion.index;
+  motion.from = previous;
+  motion.index = to;
+  motion.opening = false;
+  motion.playhead = instant || to === previous ? 1 : 0;
+  memory.set("chapter", String(to));
+  memory.set("seen", "1");
+}
+let last = -Infinity,
+  wheelAt = -Infinity,
+  sum = 0;
+export function listen(
+  el: HTMLElement,
+  advance: (i: number) => void,
+  skip: () => void,
+) {
+  let origin: { x: number; y: number } | null = null;
+  function nudge(direction: number) {
+    const now = performance.now();
+    if (now - last < 680) return;
+    const to = clamp(motion.index + direction, 0, stops.length - 1);
+    if (to !== motion.index) {
+      last = now;
+      advance(to);
+    }
+  }
+  function wheel(e: WheelEvent) {
+    if (
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.shiftKey ||
+      Math.abs(e.deltaX) > Math.abs(e.deltaY) ||
+      el.scrollHeight > el.clientHeight + 1
+    )
+      return;
+    const now = performance.now(),
+      dy = e.deltaY * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 500 : 1);
+    if (now - wheelAt > 165 || dy * sum < 0) sum = 0;
+    wheelAt = now;
+    sum += dy;
+    // Ignore the decay of a trackpad fling until a new gesture starts.
+    if (Math.abs(sum) < 34 || Math.abs(sum - dy) >= 34) return;
+    if (motion.wheel === "auto")
+      motion.wheel = motion.index === 0 && sum > 0 ? "down" : "up";
+    memory.set("wheel", motion.wheel);
+    nudge(Math.sign(sum) * (motion.wheel === "down" ? 1 : -1));
   }
   function key(e: KeyboardEvent) {
-    if (
-      e.type === "keyup" &&
-      ["arrowup", "arrowdown", "w", "s"].includes(e.key.toLowerCase())
-    ) {
-      s.direction = 0;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat) return;
+    if (e.key === "Escape") {
+      skip();
       return;
     }
-    if (s.paused || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-    if (e.key === "Escape") skip();
-    const code = e.key.toLowerCase(),
-      v = ["arrowup", "w"].includes(code)
-        ? 1
-        : ["arrowdown", "s"].includes(code)
-          ? -1
-          : 0;
-    if (!v) return;
-
     if (
-      (e.target as Element)?.closest(
-        "input,select,textarea,button,a,[contenteditable]",
+      (e.target as Element).closest(
+        "button,input,a,select,textarea,[contenteditable]",
       )
     )
       return;
-    e.preventDefault();
-    skip();
-    s.direction = v;
+    const k = e.key.toLowerCase();
+    if (
+      el.scrollHeight > el.clientHeight + 1 &&
+      ["arrowup", "arrowdown", "pagedown", "pageup", " "].includes(k)
+    )
+      return;
+    const direction = ["w", "arrowup", "arrowright", "pagedown", " "].includes(
+      k,
+    )
+      ? 1
+      : ["s", "arrowdown", "arrowleft", "pageup"].includes(k)
+        ? -1
+        : 0;
+    if (direction) {
+      e.preventDefault();
+      nudge(direction);
+    }
   }
-  function change() {
-    stop();
-    s.dirty = true;
+  function pointer(e: PointerEvent) {
+    if (e.pointerType !== "mouse") return;
+    motion.pointerX = clamp(e.clientX / innerWidth) * 2 - 1;
+    motion.pointerY = clamp(e.clientY / innerHeight) * 2 - 1;
   }
-  el.addEventListener("wheel", wheel, { passive: false });
-  el.addEventListener("touchstart", start);
-  el.addEventListener("touchmove", move);
+  function start(e: TouchEvent) {
+    origin =
+      e.touches.length === 1
+        ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+        : null;
+  }
+  function end(e: TouchEvent) {
+    if (!origin) return;
+    const dx = origin.x - e.changedTouches[0].clientX,
+      dy = origin.y - e.changedTouches[0].clientY;
+    origin = null;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 55) nudge(Math.sign(dx));
+    else if (Math.abs(dy) > 46 && el.scrollHeight <= el.clientHeight + 1)
+      nudge(Math.sign(dy));
+  }
+  function clear() {
+    origin = null;
+    sum = 0;
+    last = -Infinity;
+    motion.pointerX = motion.pointerY = 0;
+  }
+  el.addEventListener("wheel", wheel, { passive: true });
+  el.addEventListener("pointermove", pointer);
+  el.addEventListener("touchstart", start, { passive: true });
+  el.addEventListener("touchend", end);
+  el.addEventListener("touchcancel", clear);
   window.addEventListener("keydown", key);
-  window.addEventListener("keyup", key);
-  window.addEventListener("blur", stop);
-  document.addEventListener("visibilitychange", change);
+  window.addEventListener("blur", clear);
   return () => {
     el.removeEventListener("wheel", wheel);
+    el.removeEventListener("pointermove", pointer);
     el.removeEventListener("touchstart", start);
-    el.removeEventListener("touchmove", move);
+    el.removeEventListener("touchend", end);
+    el.removeEventListener("touchcancel", clear);
     window.removeEventListener("keydown", key);
-    window.removeEventListener("keyup", key);
-    window.removeEventListener("blur", stop);
-    document.removeEventListener("visibilitychange", change);
+    window.removeEventListener("blur", clear);
   };
 }

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowUpRight, Copy } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
 import { profile as p, type Project } from "./profile";
-import { groups } from "./route";
+import { groups, artFor, imageOf } from "./route";
 
 export const projects = [
   p.projects[2],
@@ -34,28 +34,45 @@ export function External({
 export function Resume() {
   return <External href={p.resume}>Résumé</External>;
 }
-export function Bio() {
+export function Bio({ read = false }: { read?: boolean }) {
   return (
-    <>
-      <span className="eyebrow">
-        {p.title} / {p.location}
-      </span>
-      <h1>{p.name}</h1>
-      <img
-        className="portrait"
-        alt="Praveen Chourasia"
-        src={p.photo}
-        loading="lazy"
-      />
+    <section className="biography">
+      <div className="portraitBlock">
+        <img
+          className="portrait"
+          alt="Praveen Chourasia"
+          src={p.photo}
+          loading="lazy"
+        />
+        <div>
+          <span className="eyebrow">{p.title} · Chennai, India</span>
+          <h2>Praveen Chourasia</h2>
+          <p>
+            B.Tech Computer Science (IoT)
+            <br />
+            SRM Institute of Science and Technology
+          </p>
+        </div>
+      </div>
       <h3>{p.tagline}</h3>
-      {p.about.paragraphs.map((t) => (
-        <p key={t}>{t}</p>
-      ))}
       <p>
-        B.Tech Computer Science (IoT) · SRM Institute of Science and Technology
+        I got my start on Team SRMAUV, building software for underwater robots.
+        When a camera can barely see through the water, you learn to check its
+        readings against other sensors.
       </p>
-      <Resume />
-    </>
+      <p>
+        That habit stayed with me. At Intel, I measured how changing the way a
+        GPU processes video frames affected throughput across one to eight
+        streams. Today I train small transformers, build tools for AI agents and
+        test whether search systems find the right evidence.
+      </p>
+      <div className="row">
+        <Resume />
+        <a href={read ? "#experience" : "#career"}>Experience</a>
+        <a href={read ? "#reach" : "#contact"}>Contact</a>
+      </div>
+      <Skills />
+    </section>
   );
 }
 export function Skills() {
@@ -71,39 +88,62 @@ export function Skills() {
     </details>
   );
 }
-export function Career({ read = false }) {
+export function Career({ read = false }: { read?: boolean }) {
   return (
-    <>
-      <h2>From underwater robots to edge AI</h2>
-      {!read && groups[3].map((id) => <ProjectRow key={id} id={id} />)}
-      {p.experience.map((e) => (
-        <section key={e.role}>
+    <section id="experience">
+      <span className="eyebrow">Experience & education</span>
+      <h2>From underwater robotics to edge AI</h2>
+      {p.experience.map((e, i) => (
+        <section className="job" key={e.role}>
           <span className="eyebrow">{e.period}</span>
           <h3>{e.org}</h3>
           <b>{e.role}</b>
-          {e.points.map((t) => (
-            <p key={t}>{t}</p>
-          ))}
+          <ul>
+            {e.points.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          {!read && i === 0 && (
+            <a className="inline" href="#project/dlstreamer">
+              Video pipeline <ArrowUpRight size={15} />
+            </a>
+          )}
+          {!read && i === 1 && (
+            <a className="inline" href="#project/auv">
+              Underwater vehicle <ArrowUpRight size={15} />
+            </a>
+          )}
         </section>
       ))}
-      <h2>Awards & credentials</h2>
+      <h3>Awards & credentials</h3>
       {p.achievements.map((a) => (
-        <section key={a.title}>
+        <div className="award" key={a.title}>
           <b>{a.title}</b>
-          <p>
+          <small>
             {a.org} · {a.year}
-          </p>
-        </section>
+          </small>
+        </div>
       ))}
-    </>
+      {!read && (
+        <>
+          <h3>Vision & robotics projects</h3>
+          {groups[3].map((id) => (
+            <ProjectRow key={id} id={id} />
+          ))}
+        </>
+      )}
+    </section>
   );
 }
 export function Contact({ read = false }) {
   const [copy, set] = useState("Copy email");
   return (
     <>
-      <h2>Let’s build something.</h2>
-      <p>{p.contact.message}</p>
+      <span className="eyebrow">Praveen Chourasia · AI engineer</span>
+      <h2>Get in touch</h2>
+      <p>
+        {p.availability}. I’m based in {p.location}.
+      </p>
       <div className="row">
         <External href={p.social.github}>
           <FaGithub /> GitHub
@@ -146,7 +186,13 @@ export function ProjectRow({ id }: { id: string }) {
         <strong>{item.title}</strong>
         <small>{item.tagline}</small>
       </div>
-      <ArrowUpRight />
+      {item.metric && (
+        <span className="metric">
+          {id === "dlstreamer" ? "Up to " : ""}
+          {item.metric.value} <small>{item.metric.label}</small>
+        </span>
+      )}
+      <ArrowUpRight size={20} />
     </a>
   );
 }
@@ -163,10 +209,10 @@ export function Index({
   return (
     <>
       <span className="eyebrow">
-        Project index / {String(list.length).padStart(2, "0")}
+        {list.length} {list.length === 1 ? "project" : "projects"}
       </span>
       <h2>Projects</h2>
-      <div className="row">
+      <div className="row filters">
         {["", ...new Set(projects.flatMap((i) => i.categories))].map((f) => (
           <button key={f} aria-pressed={f === filter} onClick={() => set(f)}>
             {f || "All"}
@@ -285,7 +331,13 @@ export function Detail({
     <article>
       <span className="eyebrow">{i.categories.join(" / ")}</span>
       <h2>{i.title}</h2>
-      <h3>{i.tagline}</h3>
+      <p className="lead">{i.tagline}</p>
+      {i.result && (
+        <div className="outcome">
+          <strong>{i.result.value}</strong>
+          <span>{i.result.context}</span>
+        </div>
+      )}
       {i.image && (
         <img
           loading="lazy"
@@ -293,14 +345,19 @@ export function Detail({
           alt={i.title + " project photograph"}
         />
       )}
+      {!read && !i.image && i.featured && (
+        <img className="banner" src={imageOf(artFor(i.id), "-small")} alt="" />
+      )}
+      <h4>What I built</h4>
       <p>{i.description}</p>
+      <p className="tech">{i.tech.join(" · ")}</p>
       <Demo id={i.id} read={read} />
+      <h4>Engineering notes</h4>
       <ul>
         {i.highlights.map((h) => (
           <li key={h}>{h}</li>
         ))}
       </ul>
-      <p className="tech">{i.tech.join(" · ")}</p>
       <div className="row">
         {i.github && (
           <External href={i.github}>
@@ -322,25 +379,43 @@ export function Detail({
     </article>
   );
 }
-export function Reading({ live = false }: { live?: boolean }) {
+export function Reading({
+  live = false,
+  film = true,
+}: {
+  live?: boolean;
+  film?: boolean;
+}) {
   const [term, set] = useState("");
   const results = projects.filter((i) =>
-    JSON.stringify(i).toLowerCase().includes(term.toLowerCase()),
+    [
+      i.title,
+      i.tagline,
+      i.description,
+      ...i.tech,
+      ...i.highlights,
+      ...i.categories,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(term.toLowerCase()),
   );
   return (
     <main className="reader">
       <nav>
-        {live && <a href="#station/landing">Explore in 3D</a>}
+        {live && film && <a href="#station/landing">Inside the GPU</a>}
         <a href="#work">Projects</a>
+        <a href="#experience">Experience</a>
         <Resume />
         <a href="#reach">Contact</a>
       </nav>
       <img
         className="still"
-        src="/bench.webp"
-        alt="A field engineer examining a graphics processor"
+        loading="lazy"
+        src="/film/landing-small.webp"
+        alt="Sunlight between the cooling fins of a GPU"
       />
-      <Bio />
+      <Bio read />
       <section id="work">
         <h2>Projects</h2>
         {live && (
@@ -359,7 +434,6 @@ export function Reading({ live = false }: { live?: boolean }) {
           <Detail item={i} key={i.id} read />
         ))}
       </section>
-      <Skills />
       <Career read />
       <section id="reach">
         <Contact read={!live} />

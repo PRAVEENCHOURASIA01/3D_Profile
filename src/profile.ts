@@ -15,6 +15,7 @@ export interface Project {
   /** Short metric shown on the card, e.g. "686 tests". */
   metric?: { value: string; label: string };
   featured?: boolean;
+  result?: { value: string; context: string };
   /** Two colours used for the card's generated artwork. */
   palette: [string, string];
 }
@@ -164,8 +165,12 @@ export const profile = {
   projects: [
     {
       id: "precedent",
+      result: {
+        value: "96%",
+        context: "test coverage across 686 automated tests.",
+      },
       title: "Precedent",
-      tagline: "Incident memory for on-call engineers and AI agents",
+      tagline: "Find the previous incident that matches a new error",
       description:
         "A self-hosted RAG service that indexes runbooks, postmortems and incident records, matches a pasted stack trace to past incidents, and answers on-call questions with server-validated citations. AI agents reach it through an MCP server.",
       highlights: [
@@ -184,8 +189,13 @@ export const profile = {
     },
     {
       id: "rag-lens",
+      result: {
+        value: "0.788",
+        context:
+          "Hit@5 with hybrid retrieval and reranking, up from 0.558 with dense retrieval alone.",
+      },
       title: "RAG Lens",
-      tagline: "A glass-box RAG system you can inspect and measure",
+      tagline: "Measure which retrieval strategy finds the strongest evidence",
       description:
         "Every stage of retrieval-augmented generation, from chunking, embeddings, BM25 and fusion to reranking, context building and cited answers, is a small, swappable component measured against a golden dataset. Core algorithms are written by hand.",
       highlights: [
@@ -203,6 +213,11 @@ export const profile = {
     },
     {
       id: "minigpt-x",
+      result: {
+        value: "73 min",
+        context:
+          "to train a 12M-parameter GPT for 24,000 steps on an Apple M5.",
+      },
       title: "MiniGPT-X",
       tagline: "A modern GPT trained from scratch on a laptop",
       description:
@@ -222,6 +237,11 @@ export const profile = {
     },
     {
       id: "devops-mcp",
+      result: {
+        value: "1 project",
+        context:
+          "per server, with read-only access and a dashboard for reviewing tool calls.",
+      },
       title: "DevOps MCP",
       tagline: "Policy-restricted project access for AI assistants",
       description:
@@ -273,6 +293,11 @@ export const profile = {
     },
     {
       id: "dlstreamer",
+      result: {
+        value: "Up to 8×",
+        context:
+          "GPU throughput after tuning video analytics across one to eight parallel streams at Intel.",
+      },
       title: "Edge AI Video Analytics",
       tagline: "Multi-stream Intel DL Streamer pipelines (Intel internship)",
       description:
@@ -371,6 +396,10 @@ export const profile = {
     },
     {
       id: "auv",
+      result: {
+        value: "Tenacity",
+        context: "Special award at the 2024 TAC Challenge in Norway.",
+      },
       title: "Autonomous Underwater Vehicle",
       tagline: "Perception & autonomy for Team SRMAUV",
       description:
